@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CPU Scheduling Visualizer — University Project</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <img src="" alt="" class="logo" aria-hidden="true" />
+        <div>
+          <h1>CPU Scheduling Visualizer</h1>
+          <p class="tag">Interactive animations for FCFS, SJF, Round Robin, and Priority</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="exportScreenshot" class="btn subtle">Export Screenshot</button>
+        <button id="exportTrace" class="btn subtle">Download Trace</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Left column: Controls and process list -->
+      <aside class="panel controls-panel">
+        <h2>Simulation Controls</h2>
+
+        <div class="form-row">
+          <label for="algo">Algorithm</label>
+          <select id="algo" class="input">
+            <option value="fcfs">FCFS</option>
+            <option value="sjf">SJF (Non-preemptive)</option>
+            <option value="rr">Round Robin</option>
+            <option value="priority">Priority (Lower = Higher)</option>
+          </select>
+        </div>
+
+        <div class="form-row hidden" id="quantumContainer">
+          <label for="quantum">Time Quantum</label>
+          <input id="quantum" type="number" min="1" step="1" value="3" class="input" />
+        </div>
+
+        <h3 class="small-title">Add Process</h3>
+        <div class="form-row-inline">
+          <input id="pid" placeholder="PID (P1)" class="input small" />
+          <input id="arrival" type="number" placeholder="Arrival" min="0" class="input small" />
+          <input id="burst" type="number" placeholder="Burst" min="1" class="input small" />
+          <input id="priority" type="number" placeholder="Priority" class="input small" />
+        </div>
+        <div class="form-row">
+          <button id="addProcessBtn" class="btn primary">Add Process</button>
+          <button id="clearBtn" class="btn ghost">Clear All</button>
+        </div>
+
+        <h3 class="small-title">Processes</h3>
+        <div id="processList" class="process-list" aria-live="polite"></div>
+
+        <h3 class="small-title">Playback</h3>
+        <div class="controls-row">
+          <button id="stepBackBtn" class="btn">⟲</button>
+          <button id="playBtn" class="btn primary">Play ▶</button>
+          <button id="pauseBtn" class="btn">⏸</button>
+          <button id="stepFwdBtn" class="btn">⟳</button>
+        </div>
+
+        <div class="form-row">
+          <label for="speed">Speed</label>
+          <input id="speed" type="range" min="0.5" max="3" step="0.1" value="1" />
+        </div>
+
+        <div class="panel small stats-block">
+          <h4>Summary Stats</h4>
+          <div class="stat-row"><span>Current Time</span><strong id="curTime">0</strong></div>
+          <div class="stat-row"><span>CPU State</span><strong id="cpuState">Idle</strong></div>
+          <div class="stat-row"><span>Completed</span><strong id="completedCount">0</strong></div>
+          <div class="stat-row"><span>Avg Waiting</span><strong id="avgWaiting">-</strong></div>
+          <div class="stat-row"><span>Avg Turnaround</span><strong id="avgTurnaround">-</strong></div>
+        </div>
+
+      </aside>
+
+      <!-- Right column: Canvas + timeline + trace -->
+      <section class="panel visual-panel">
+
+        <div class="canvas-wrap">
+          <canvas id="animCanvas" width="1100" height="380" aria-label="Gantt chart and CPU visualization"></canvas>
+        </div>
+
+        <div class="timeline-row">
+          <input id="timelineRange" type="range" min="0" max="0" value="0" />
+          <div id="timelineLabel" class="timelineLabel">Step 0 / 0</div>
+        </div>
+
+        <div class="trace-row">
+          <div class="trace-block">
+            <h4>Execution Trace</h4>
+            <textarea id="trace" readonly rows="6"></textarea>
+          </div>
+          <div class="legend-block">
+            <h4>Legend</h4>
+            <div class="legend-items" id="legendItems"></div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div>Standalone client-side app • Works in Chrome, Edge, Firefox, Safari</div>
+      <div class="small muted">Prepared for university submission — includes comments, README, and guide.</div>
+    </footer>
+  </div>
+
+  <!-- scripts -->
+  <script src="js/algorithm.js"></script>
+  <script src="js/animation.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

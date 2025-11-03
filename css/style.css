@@ -1,0 +1,81 @@
+/* style.css
+   Polished, modern UI styling for the CPU Scheduling Visualizer.
+   Responsive layout using CSS Grid/Flexbox.
+*/
+
+/* --- Base variables --- */
+:root{
+    --bg:#f5f7fb;
+    --panel:#ffffff;
+    --muted:#6b7280;
+    --accent:#4b7bec;    /* primary blue */
+    --accent-2:#a55eea;  /* secondary violet */
+    --card-shadow: 0 8px 24px rgba(16,24,40,0.06);
+    --glass: rgba(11, 15, 20, 0.03);
+    --success: #16a34a;
+    --danger: #ef4444;
+    --mono: 'Roboto Mono', monospace;
+    font-synthesis: none;
+  }
+  
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#eef3fb);font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0b1220}
+  .app-shell{max-width:1200px;margin:18px auto;padding:12px}
+  .app-header{display:flex;justify-content:space-between;align-items:center;padding:12px 6px}
+  .brand{display:flex;gap:12px;align-items:center}
+  .brand h1{margin:0;font-size:18px}
+  .brand .tag{margin:0;color:var(--muted);font-size:13px}
+  
+  .header-actions{display:flex;gap:8px}
+  
+  .btn{padding:8px 12px;border-radius:8px;border:0;background:transparent;cursor:pointer;font-weight:600}
+  .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;box-shadow:0 6px 18px rgba(75,123,236,0.18)}
+  .btn.ghost{background:transparent;border:1px solid rgba(12,18,30,0.06)}
+  .btn.subtle{background:transparent;color:var(--muted)}
+  .btn:active{transform:translateY(1px)}
+  
+  .main-grid{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
+  .panel{background:var(--panel);border-radius:12px;padding:14px;box-shadow:var(--card-shadow)}
+  .controls-panel{position:sticky;top:16px;height:fit-content}
+  
+  .small-title{font-size:13px;margin:8px 0;color:#334155}
+  .form-row{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+  .form-row-inline{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .input{padding:8px;border-radius:8px;border:1px solid rgba(12,18,30,0.06);background:transparent}
+  .input.small{min-width:80px;padding:6px}
+  .controls-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .process-list{max-height:220px;overflow:auto;padding:8px;border-radius:8px;background:linear-gradient(180deg,var(--glass),transparent)}
+  
+  .process-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;margin-bottom:8px;background:linear-gradient(180deg,#ffffff,#fbfdff);border:1px solid rgba(12,18,30,0.04)}
+  .process-item small{color:var(--muted);font-size:13px}
+  .process-item .pid{font-weight:700;color:#0b1220}
+  
+  .canvas-wrap{height:380px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:6px;background:linear-gradient(180deg,#f8fbff,#f3f7ff)}
+  canvas{width:100%;height:100%;border-radius:8px;display:block;background:linear-gradient(180deg,#e9f2ff,#f7fbff);box-shadow:inset 0 2px 6px rgba(0,0,0,0.02)}
+  
+  .timeline-row{display:flex;gap:12px;align-items:center;margin-top:10px}
+  .timeline-row input[type=range]{flex:1}
+  .timelineLabel{min-width:110px;text-align:right;color:var(--muted);font-size:13px}
+  
+  .trace-row{display:flex;gap:12px;margin-top:12px}
+  .trace-block{flex:1}
+  .legend-block{width:200px}
+  .trace-block textarea{width:100%;border-radius:8px;padding:10px;border:1px solid rgba(12,18,30,0.06);background:white;color:#0b1220;resize:none;font-family:var(--mono);height:140px}
+  .legend-items{display:flex;flex-direction:column;gap:6px}
+  .legend-item{display:flex;align-items:center;gap:8px;padding:6px;border-radius:6px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid rgba(12,18,30,0.03)}
+  .legend-box{width:28px;height:18px;border-radius:4px}
+  
+  .stats-block{margin-top:12px}
+  .stat-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed rgba(12,18,30,0.03);font-size:14px}
+  .small{font-size:13px}
+  .muted{color:var(--muted);font-size:13px}
+  
+  .app-footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+  
+  /* Responsive */
+  @media (max-width:1000px){
+    .main-grid{grid-template-columns:1fr;gap:12px}
+    .controls-panel{position:relative}
+    .legend-block{display:none}
+  }
+  
