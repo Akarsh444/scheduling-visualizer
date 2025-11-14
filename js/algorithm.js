@@ -167,35 +167,67 @@ function simulateRR(processes, quantum=3){
 /* Priority Scheduling (non-preemptive)
    Lower numeric priority => higher priority.
 */
-function simulatePriority(processes){
+/* Priority Scheduling (non-preemptive)
+   Higher numeric priority => executed first.
+*/
+/* Priority Scheduling (non-preemptive)
+   Lower numeric priority => executed first.
+*/
+function simulatePriority(processes) {
   const procs = normalizeProcesses(processes);
   let time = 0;
   const steps = [];
   const trace = [];
   const completedSet = new Set();
 
-  while (completedSet.size < procs.length){
+  while (completedSet.size < procs.length) {
+    // find all arrived and incomplete processes
     const ready = procs.filter(p => p.arrival <= time && p.completionTime === null);
-    if (ready.length === 0){
-      steps.push({time, cpu:'idle', action:'idle', executingPid:null, processes: clone(procs)});
+
+    if (ready.length === 0) {
+      // CPU idle step
+      steps.push({
+        time,
+        cpu: 'idle',
+        action: 'idle',
+        executingPid: null,
+        processes: clone(procs)
+      });
       time++;
       continue;
     }
-    ready.sort((a,b) => a.priority - b.priority || a.arrival - b.arrival || a.pid.localeCompare(b.pid));
+
+    // 🔽 sort by lower priority number first, then arrival, then PID
+    ready.sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      if (a.arrival !== b.arrival) return a.arrival - b.arrival;
+      return a.pid.localeCompare(b.pid);
+    });
+
     const cur = ready[0];
     cur.startTimes.push(time);
     trace.push(`Time ${time}: ${cur.pid} started (priority ${cur.priority})`);
-    for (let i=0;i<cur.burst;i++){
-      steps.push({time: time+i, cpu: cur.pid, action:`executing ${cur.pid}`, executingPid: cur.pid, processes: clone(procs)});
+
+    // run process fully (non-preemptive)
+    for (let i = 0; i < cur.burst; i++) {
+      steps.push({
+        time: time + i,
+        cpu: cur.pid,
+        action: `executing ${cur.pid}`,
+        executingPid: cur.pid,
+        processes: clone(procs)
+      });
     }
+
     time += cur.burst;
     cur.completionTime = time;
     completedSet.add(cur.pid);
     trace.push(`Time ${time}: ${cur.pid} completed`);
   }
 
-  return {steps, trace: trace.join('\n'), procs};
+  return { steps, trace: trace.join('\n'), procs };
 }
+
 
 /* Top-level simulator wrapper
    config = { algorithm: 'fcfs'|'sjf'|'rr'|'priority', processes: [...], quantum: number }

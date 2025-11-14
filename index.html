@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+  <div class="background-animated"></div>
   <div class="app-shell">
     <header class="app-header">
       <div class="brand">
@@ -85,26 +86,35 @@
       <section class="panel visual-panel">
 
         <div class="canvas-wrap">
-          <canvas id="animCanvas" width="1100" height="380" aria-label="Gantt chart and CPU visualization"></canvas>
+          <canvas id="animCanvas" width="1100" height="380"></canvas>
         </div>
-
+      
         <div class="timeline-row">
           <input id="timelineRange" type="range" min="0" max="0" value="0" />
           <div id="timelineLabel" class="timelineLabel">Step 0 / 0</div>
         </div>
-
+      
         <div class="trace-row">
+      
+          <!-- LEFT COLUMN -->
           <div class="trace-block">
             <h4>Execution Trace</h4>
             <textarea id="trace" readonly rows="6"></textarea>
+      
+            <!-- ✅ PROCESS STATS GO HERE (under the trace, SAME column) -->
+            <div id="procStatsWrapper" class="proc-stats-panel"></div>
           </div>
+      
+          <!-- RIGHT COLUMN -->
           <div class="legend-block">
             <h4>Legend</h4>
             <div class="legend-items" id="legendItems"></div>
           </div>
+      
         </div>
-
+      
       </section>
+      
     </main>
 
     <footer class="app-footer">

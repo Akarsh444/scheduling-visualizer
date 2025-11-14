@@ -8,6 +8,44 @@
      exportScreenshot() -> dataURL
    Also uses Animator.onStep callback to notify UI when a new step is displayed.
 */
+// ---- COLOR UTILITIES FOR BEAUTIFUL GRADIENT BARS ----
+
+// Create darker/lighter variations of a hex color
+function shadeColor(hex, percent) {
+  const num = parseInt(hex.replace("#", ""), 16);
+  const amt = Math.round(2.55 * percent);
+
+  const R = (num >> 16) + amt;
+  const G = ((num >> 8) & 0xff) + amt;
+  const B = (num & 0xff) + amt;
+
+  return (
+    "#" +
+    (
+      0x1000000 +
+      (R < 255 ? (R < 0 ? 0 : R) : 255) * 0x10000 +
+      (G < 255 ? (G < 0 ? 0 : G) : 255) * 0x100 +
+      (B < 255 ? (B < 0 ? 0 : B) : 255)
+    )
+      .toString(16)
+      .slice(1)
+  );
+}
+
+// Rounded rectangle helper for smooth modern UI
+function roundRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
 
 const Animator = (function(){
     let canvas, ctx;
@@ -62,25 +100,46 @@ const Animator = (function(){
       if (stroke){ ctx.strokeStyle = '#e6eef6'; ctx.lineWidth = 1; ctx.stroke(); }
     }
   
-    function drawIdle(){
-      ctx.clearRect(0,0,canvas.width,canvas.height);
+    function drawIdle() {
+
+      // ✅ BEAUTIFUL GRADIENT BACKGROUND
+      const bg = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      bg.addColorStop(0, "#eef6ff");
+      bg.addColorStop(0.5, "#e9f2ff");
+      bg.addColorStop(1, "#f7faff");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
       // CPU box
-      drawRoundedRect(cpuBox.x, cpuBox.y, cpuBox.w, cpuBox.h, 10, true, true, '#eef6ff');
-      ctx.fillStyle = '#0b1220';
-      ctx.font = '16px Inter, sans-serif';
-      ctx.fillText('CPU', cpuBox.x + 14, cpuBox.y + 28);
-      ctx.font = '13px monospace';
-      ctx.fillStyle = '#475569';
-      ctx.fillText('Idle', cpuBox.x + 14, cpuBox.y + 54);
-  
-      // Gantt placeholder
-      ctx.fillStyle = '#f8fafc';
-      drawRoundedRect(gantt.x, gantt.y, canvas.width - gantt.x - padding, gantt.h, 8, true, true, '#f8fafc');
-      ctx.fillStyle = '#475569';
-      ctx.font = '13px Inter, sans-serif';
-      ctx.fillText('Gantt chart will appear here after running the simulation', gantt.x + 12, gantt.y + 22);
+      drawRoundedRect(cpuBox.x, cpuBox.y, cpuBox.w, cpuBox.h, 10, true, true, "#ffffff");
+      ctx.fillStyle = "#0b1220";
+      ctx.font = "16px Inter, sans-serif";
+      ctx.fillText("CPU", cpuBox.x + 14, cpuBox.y + 28);
+      ctx.font = "13px monospace";
+      ctx.fillStyle = "#64748b";
+      ctx.fillText("Idle", cpuBox.x + 14, cpuBox.y + 54);
+    
+      // Gantt chart placeholder panel
+      drawRoundedRect(
+        gantt.x,
+        gantt.y,
+        canvas.width - gantt.x - padding,
+        gantt.h,
+        12,
+        true,
+        true,
+        "#ffffff"
+      );
+    
+      ctx.fillStyle = "#475569";
+      ctx.font = "13px Inter, sans-serif";
+      ctx.fillText(
+        "Gantt chart will appear here after running the simulation",
+        gantt.x + 14,
+        gantt.y + 26
+      );
     }
-  
+    
     function colorForPid(pid){
       // deterministic hash to select color
       let h = 0;
@@ -168,8 +227,34 @@ ctx.fillText('Gantt Chart', chartX + chartW / 2 - 50, gantt.y - 10);
       }
       const s = sim.steps[si];
       const col = (s.cpu === 'idle') ? '#e6eef6' : colorForPid(s.cpu);
-      ctx.fillStyle = col;
-      ctx.fillRect(px + 1, gantt.y + 4, Math.max(1, slotW - 2), gantt.h - 8);
+      // ----- BEAUTIFUL GLOSSY GRADIENT BAR -----
+const grad = ctx.createLinearGradient(px, gantt.y, px, gantt.y + gantt.h);
+grad.addColorStop(0, shadeColor(col, 20));
+grad.addColorStop(0.4, col);
+grad.addColorStop(1, shadeColor(col, -15));
+
+ctx.fillStyle = grad;
+
+// Soft glow shadow
+ctx.shadowColor = shadeColor(col, -40);
+ctx.shadowBlur = 6;
+ctx.shadowOffsetY = 2;
+
+// Rounded bar
+roundRect(ctx, px + 1, gantt.y + 4, Math.max(1, slotW - 2), gantt.h - 8, 5);
+ctx.fill();
+
+// Border
+ctx.shadowBlur = 0;
+ctx.strokeStyle = shadeColor(col, -25);
+ctx.lineWidth = 1;
+roundRect(ctx, px + 1, gantt.y + 4, Math.max(1, slotW - 2), gantt.h - 8, 5);
+ctx.stroke();
+
+// reset shadow
+ctx.shadowOffsetY = 0;
+ctx.shadowBlur = 0;
+
     }
     // Time/slot labels below the Gantt chart
 ctx.fillStyle = '#334155';
@@ -223,14 +308,12 @@ for (let i = 0; i <= visibleCount; i += Math.ceil(visibleCount / 10)) { // 10 ev
     /* Playback controls */
     function loadSimulation(simulation){
       sim = simulation;
-      currentStep = 0;
+      currentStep = -1;
       stopTimer();
+      playing = false;
       // precompute timeline length
-      if (sim && sim.steps && sim.steps.length > 0){
-        renderStep(0);
-      } else {
-        drawIdle();
-      }
+      drawIdle();
+      
     }
   
     function play(){
@@ -263,11 +346,19 @@ for (let i = 0; i <= visibleCount; i += Math.ceil(visibleCount / 10)) { // 10 ev
       renderStep(currentStep);
     }
   
-    function stepBack(){
-      if (!sim || !sim.steps) return;
-      if (currentStep > 0) currentStep--;
-      renderStep(currentStep);
-    }
+    function stepBack() {
+      if (currentStep > -1) {
+          currentStep--;
+  
+          if (currentStep === -1) {
+              drawIdle();     // ✅ Show empty gantt
+              return;
+          }
+  
+          renderStep(currentStep);
+      }
+  }
+    
   
     function gotoStep(i){
       if (!sim || !sim.steps) return;

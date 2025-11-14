@@ -47,16 +47,66 @@ const DOM = {
   Animator.init(DOM.animCanvas);
   
   /* Animator callback to update UI on each step */
-  Animator.onStep = (stepIndex, total) => {
-    DOM.timelineRange.max = Math.max(0, total - 1);
-    DOM.timelineRange.value = stepIndex;
-    DOM.timelineLabel.textContent = `Step ${stepIndex} / ${Math.max(0, total - 1)}`;
-    const step = currentSimulation?.steps?.[stepIndex];
-    if (step){
-      DOM.curTime.textContent = step.time;
-      DOM.cpuState.textContent = step.cpu === 'idle' ? 'Idle' : step.cpu;
-    }
-  };
+  // ===== Replace the old Animator.onStep block with this block =====
+Animator.onStep = (stepIndex, total) => {
+  DOM.timelineRange.max = Math.max(0, total - 1);
+  DOM.timelineRange.value = stepIndex;
+  DOM.timelineLabel.textContent = `Step ${stepIndex} / ${Math.max(0, total - 1)}`;
+
+  const step = currentSimulation?.steps?.[stepIndex];
+  if (!step || !currentSimulation) return;
+
+  // --- Live time and CPU state ---
+  DOM.curTime.textContent = step.time;
+  DOM.cpuState.textContent = step.cpu === "idle" ? "Idle" : step.cpu;
+
+  // --- Completed count (processes with completionTime <= current time) ---
+  const procs = currentSimulation.procs || [];
+  const completed = procs.filter(p => p.completionTime !== null && p.completionTime <= step.time);
+  const completedCount = completed.length;
+  DOM.completedCount.textContent = completedCount;
+
+  // --- Efficiency (CPU busy ratio up to current time) ---
+  // Count busy steps up to current frame (cpu !== 'idle')
+  const executedSteps = (currentSimulation.steps || []).slice(0, stepIndex + 1).filter(s => s.cpu && s.cpu !== "idle").length;
+  const elapsed = Math.max(1, step.time + 1); // avoid divide-by-zero
+  let efficiency = executedSteps / elapsed;
+  if (!isFinite(efficiency) || efficiency < 0) efficiency = 0;
+  if (efficiency > 1) efficiency = 1; // clamp
+  // Update or create efficiency element
+  let effEl = document.getElementById("efficiency");
+  if (!effEl) {
+    const effRow = document.createElement("div");
+    effRow.className = "stat-row";
+    effRow.innerHTML = `<span>Efficiency</span><strong id="efficiency">-</strong>`;
+    // append right after avgTurnaround row (DOM.avgTurnaround's parent)
+    const statsBlock = DOM.avgTurnaround?.parentElement;
+    if (statsBlock) statsBlock.appendChild(effRow);
+    effEl = document.getElementById("efficiency");
+  }
+  effEl.textContent = (efficiency * 100).toFixed(1) + "%";
+
+  // --- Avg Waiting & Avg Turnaround for completed processes (live) ---
+  if (completedCount > 0) {
+    // compute waiting & turnaround per completed proc
+    const avgWaiting = completed.reduce((s, p) => {
+      const turnaround = (p.completionTime - p.arrival);
+      const waiting = turnaround - p.burst;
+      return s + waiting;
+    }, 0) / completedCount;
+    const avgTurnaround = completed.reduce((s, p) => s + (p.completionTime - p.arrival), 0) / completedCount;
+    DOM.avgWaiting.textContent = avgWaiting.toFixed(2);
+    DOM.avgTurnaround.textContent = avgTurnaround.toFixed(2);
+  } else {
+    DOM.avgWaiting.textContent = "-";
+    DOM.avgTurnaround.textContent = "-";
+  }
+
+  // --- Update per-process stats table live ---
+  updateProcessStatsTable(stepIndex);
+};
+
+  
   
   /* Helper: render process list in the left panel */
   function renderProcessList(){
@@ -173,7 +223,7 @@ const DOM = {
     }
   
     // populate UI (stats, trace, timeline limits, legend)
-    DOM.trace.value = currentSimulation.trace || '';
+    DOM.trace.value = '';
     DOM.completedCount.textContent = currentSimulation.totals.completedCount || 0;
     DOM.avgWaiting.textContent = currentSimulation.totals.avgWaiting.toFixed(2);
     DOM.avgTurnaround.textContent = currentSimulation.totals.avgTurnaround.toFixed(2);
@@ -186,6 +236,8 @@ const DOM = {
   
     // load into animator
     Animator.loadSimulation(currentSimulation);
+    updateProcessStatsTable(0);
+
   }
   
   /* Legend rendering */
@@ -209,7 +261,142 @@ const DOM = {
       DOM.legendItems.appendChild(div);
     });
   }
+  // ===== Add this helper function somewhere after renderLegend / renderProcessList =====
+  function updateProcessStatsTable(currentStepIndex) {
+    if (!currentSimulation || !currentSimulation.procs) return;
+    const outerContainer = document.getElementById('procStatsWrapper');
+    if (!outerContainer) return;
   
+    const steps = currentSimulation.steps || [];
+    const step = steps[currentStepIndex] || { time: 0 };
+    const procs = currentSimulation.procs;
+  
+    // executed counts per PID up to current step (for % done / remaining)
+    const executedCountByPid = {};
+    steps.slice(0, currentStepIndex + 1).forEach(s => {
+      const pid = s.executingPid || s.cpu;
+      if (pid && pid !== 'idle')
+        executedCountByPid[pid] = (executedCountByPid[pid] || 0) + 1;
+    });
+  
+    const headers = [
+      'PID',
+      'Arrival',
+      'Burst',
+      'Start',
+      'Completed',
+      'Remaining',
+      'Waiting',
+      'Turnaround',
+      'Response',
+      'Status',
+      '% Done'
+    ];
+  
+    // ✅ accumulators for averages
+    let totalWait = 0, totalTurn = 0, totalResp = 0, totalComp = 0, count = 0, compCount = 0;
+
+
+  
+    let html = `<div style="font-weight:600;margin-bottom:6px;font-size:14px;">Process Stats (live)</div>`;
+    html += `<div style="overflow-x:auto;"><table style="width:100%;min-width:740px;border-collapse:collapse;font-size:13px;"><thead><tr>`;
+    headers.forEach(h => html += `<th style="text-align:left;padding:6px 8px;border-bottom:1px solid rgba(12,18,30,0.08);white-space:nowrap;">${h}</th>`);
+    html += `</tr></thead><tbody>`;
+  
+    procs.forEach(p => {
+      const pid = p.pid;
+      const arrival = Number(p.arrival);
+      const burst = Number(p.burst);
+      const start = (Array.isArray(p.startTimes) && p.startTimes.length > 0) ? p.startTimes[0] : null;
+      const completedTime = p.completionTime ?? null;
+  
+      const execSoFar = executedCountByPid[pid] || 0;
+      const remaining = Math.max(0, burst - execSoFar);
+  
+      const liveTurn = (completedTime != null && completedTime <= step.time)
+        ? (completedTime - arrival)
+        : Math.max(0, step.time - arrival + 1);
+      const liveWait = Math.max(0, liveTurn - execSoFar);
+  
+      const response = (start != null && start >= 0) ? (start - arrival) : '-';
+  
+      let status = 'Not arrived';
+      if (completedTime != null && (completedTime <= step.time || currentStepIndex === steps.length - 1)) {
+        status = 'Completed';
+      } else if (arrival <= step.time) {
+        const cur = steps[currentStepIndex]?.executingPid || steps[currentStepIndex]?.cpu;
+        status = (cur === pid) ? 'Running' : (execSoFar > 0 ? 'Waiting' : 'Ready');
+      }
+  
+      const pct = Math.min(100, (execSoFar / Math.max(1, burst)) * 100);
+  
+      if (arrival <= step.time) {
+        totalWait += liveWait;
+        totalTurn += liveTurn;
+      
+        if (response !== '-') {
+          totalResp += response;
+        }
+      
+        // Count arrived processes correctly for wait/turnaround averages
+        count++;
+      
+        // Count only COMPLETED processes for completion average
+        if (completedTime != null && (completedTime <= step.time || currentStepIndex === steps.length - 1))
+          {
+          totalComp += completedTime;
+          compCount++;
+        }
+      }
+      
+  
+      html += `<tr>
+        <td style="padding:6px 8px;border-bottom:1px dashed rgba(12,18,30,0.05)">${pid}</td>
+        <td style="padding:6px 8px;">${arrival}</td>
+        <td style="padding:6px 8px;">${burst}</td>
+        <td style="padding:6px 8px;">${start ?? '-'}</td>
+        <td style="padding:6px 8px;">${(completedTime != null && (completedTime <= step.time || currentStepIndex === steps.length - 1)) ? completedTime : '-'}</td>
+        <td style="padding:6px 8px;">${remaining}</td>
+        <td style="padding:6px 8px;">${liveWait.toFixed(2)}</td>
+        <td style="padding:6px 8px;">${(completedTime != null && completedTime <= step.time) ? (completedTime - arrival).toFixed(2) : liveTurn.toFixed(2)}</td>
+        <td style="padding:6px 8px;">${response}</td>
+        <td style="padding:6px 8px;">${status}</td>
+        <td style="padding:6px 8px;">${pct.toFixed(0)}%</td>
+      </tr>`;
+    });
+  
+    html += `</tbody></table></div>`;
+  
+    // ✅ Average stats summary (Completion → Waiting → Turnaround → Response)
+    if (count > 0) {
+      const avgWait = totalWait / count;
+      const avgTurn = totalTurn / count;
+      const avgResp = totalResp / count;
+      const avgComp = compCount > 0 ? (totalComp / compCount) : 0;
+    
+      html += `
+        <div style="margin-top:10px;padding:10px 14px;background:linear-gradient(90deg,#f8fafc,#eef5ff);border-radius:8px;
+                    font-size:13px;display:flex;gap:24px;justify-content:flex-start;">
+          <div><strong>Avg Completion:</strong> ${avgComp.toFixed(2)}</div>
+          <div><strong>Avg Waiting:</strong> ${avgWait.toFixed(2)}</div>
+          <div><strong>Avg Turnaround:</strong> ${avgTurn.toFixed(2)}</div>
+          <div><strong>Avg Response:</strong> ${avgResp.toFixed(2)}</div>
+        </div>
+      `;
+    }
+    
+
+  
+    outerContainer.innerHTML = html;
+  }
+  
+  
+  
+  // create or find container element for process stats table
+
+
+  
+
   /* Initialize with default processes (useful for demo) */
   (function initDefaults(){
     processes = [
